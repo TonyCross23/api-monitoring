@@ -1,12 +1,12 @@
-import { Form, Head } from '@inertiajs/react';
 import InputError from '@/components/input-error';
 import PasswordInput from '@/components/password-input';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
-import AuthLayout from '@/layouts/auth-layout';
+import AuthCardLayout from '@/layouts/auth/auth-card-layout';
 import { update } from '@/routes/password';
+import { Form, Head } from '@inertiajs/react';
 
 type Props = {
     token: string;
@@ -15,7 +15,7 @@ type Props = {
 
 export default function ResetPassword({ token, email }: Props) {
     return (
-        <AuthLayout
+        <AuthCardLayout
             title="Reset password"
             description="Please enter your new password below"
         >
@@ -87,6 +87,6 @@ export default function ResetPassword({ token, email }: Props) {
                     </div>
                 )}
             </Form>
-        </AuthLayout>
+        </AuthCardLayout>
     );
 }

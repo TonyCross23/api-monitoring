@@ -14,7 +14,10 @@ class EndpointController extends Controller
         $endpoints = Endpoint::with(['logs' => function ($query) {
             // endpoint
             $query->orderBy('checked_at', 'desc');
-        }])->get()->map(function ($endpoint) {
+        }])
+        ->latest()
+        ->paginate(6)
+        ->through(function ($endpoint) {
             // endpoint logs
             return [
                 'id' => $endpoint->id,

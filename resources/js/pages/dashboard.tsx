@@ -1,179 +1,129 @@
+// resources/js/pages/dashboard.tsx
+import Pagination from '@/components/monitor/Pagination';
+import ServiceCard from '@/components/monitor/ServiceCard';
+import ServiceRow from '@/components/monitor/ServiceRow';
 import AppLayout from '@/layouts/app-layout';
-import { dashboard } from '@/routes';
-import type { BreadcrumbItem } from '@/types';
 import { Head, router, useForm } from '@inertiajs/react';
-import { FormEvent } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
 
-// Data Types
-interface Log {
-    id: number;
-    status_code: number | null;
-    response_time: number;
-    checked_at: string;
-}
+export default function Dashboard({ endpoints }: any) {
+    const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+    const [isModalOpen, setIsModalOpen] = useState(false);
 
-interface Endpoint {
-    id: number;
-    name: string;
-    url: string;
-    status: string;
-    logs: Log[];
-}
+    const endpointData = endpoints.data || [];
 
-interface Props {
-    endpoints: Endpoint[];
-}
+    useEffect(() => {
+        const interval = setInterval(() => {
+            router.visit(window.location.pathname, {
+                method: 'get', replace: true, preserveScroll: true, preserveState: true, only: ['endpoints'],
+            });
+        }, 60000);
+        return () => clearInterval(interval);
+    }, []);
 
-const breadcrumbs: BreadcrumbItem[] = [
-    {
-        title: 'Dashboard',
-        href: dashboard(),
-    },
-];
-
-export default function Dashboard({ endpoints = [] }: Props) {
-    const { data, setData, post, processing, errors, reset } = useForm({
-        name: '',
-        url: '',
-    });
+    const { data, setData, post, processing, errors, reset } = useForm({ name: '', url: '' });
 
     const submit = (e: FormEvent) => {
         e.preventDefault();
-        post('/endpoints', {
-            onSuccess: () => reset()
-        });
+        post('/endpoints', { onSuccess: () => { reset(); setIsModalOpen(false); } });
     };
 
     const deleteEndpoint = (id: number) => {
-        if (confirm('ဒီ API ကို စောင့်ကြည့်စာရင်းထဲက ဖျက်မှာ သေချာပါသလား?')) {
-            router.delete(`/endpoints/${id}`);
-        }
+        if (confirm('ဖျက်မှာ သေချာပါသလား?')) router.delete(`/endpoints/${id}`);
     };
 
     return (
-        <AppLayout breadcrumbs={breadcrumbs}>
+        <AppLayout breadcrumbs={[{ title: 'Dashboard', href: '#' }]}>
             <Head title="API Monitor" />
-
-            <div className="flex flex-col gap-6 p-6 font-sans max-w-7xl mx-auto">
-
-                {/* --- Form Section --- */}
-                <div className="rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white p-6 dark:bg-neutral-900 shadow-sm transition-all">
-                    <h3 className="mb-4 text-[11px] font-black uppercase tracking-[0.2em] text-neutral-400">Register New API</h3>
-                    <form onSubmit={submit} className="flex flex-wrap gap-4 items-end">
-                        <div className="flex-1 min-w-[200px]">
-                            <label className="text-[10px] font-bold text-neutral-500 mb-1.5 block uppercase">Display Name</label>
-                            <input
-                                type="text"
-                                value={data.name}
-                                onChange={e => setData('name', e.target.value)}
-                                className="w-full rounded-xl border-neutral-200 bg-neutral-50 px-4 py-2.5 text-sm dark:border-neutral-700 dark:bg-neutral-800 focus:border-neutral-900 focus:ring-0 outline-none transition"
-                                placeholder="e.g. My Backend API"
-                            />
-                            {errors.name && <p className="mt-1 text-[10px] text-rose-500">{errors.name}</p>}
+            <div className="p-6 max-w-7xl mx-auto w-full space-y-8">
+                
+                {/* Header */}
+                <div className="flex justify-between items-end border-b border-neutral-100 dark:border-neutral-800 pb-6">
+                    <div>
+                        <h1 className="text-3xl font-black text-neutral-900 dark:text-white uppercase tracking-tighter">Monitoring</h1>
+                        <p className="text-[10px] font-black text-emerald-500 uppercase tracking-[0.2em] mt-1 flex items-center gap-2">
+                            Live: {endpoints.total} Services
+                        </p>
+                    </div>
+                    <div className="flex gap-3">
+                        {/* Mode Switchers */}
+                        <div className="flex bg-neutral-100 dark:bg-neutral-800 p-1 rounded-xl">
+                            <button onClick={() => setViewMode('grid')} className={`p-2 rounded-lg ${viewMode === 'grid' ? 'bg-white dark:bg-neutral-700 shadow-sm text-neutral-900 dark:text-white' : 'text-neutral-400'}`}>
+                                <svg width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /></svg>
+                            </button>
+                            <button onClick={() => setViewMode('list')} className={`p-2 rounded-lg ${viewMode === 'list' ? 'bg-white dark:bg-neutral-700 shadow-sm text-neutral-900 dark:text-white' : 'text-neutral-400'}`}>
+                                <svg width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16" strokeLinecap="round" /></svg>
+                            </button>
                         </div>
-                        <div className="flex-[2] min-w-[300px]">
-                            <label className="text-[10px] font-bold text-neutral-500 mb-1.5 block uppercase">Endpoint URL</label>
-                            <input
-                                type="url"
-                                value={data.url}
-                                onChange={e => setData('url', e.target.value)}
-                                className="w-full rounded-xl border-neutral-200 bg-neutral-50 px-4 py-2.5 text-sm dark:border-neutral-700 dark:bg-neutral-800 focus:border-neutral-900 focus:ring-0 outline-none transition"
-                                placeholder="https://api.yourdomain.com/health"
-                            />
-                            {errors.url && <p className="mt-1 text-[10px] text-rose-500">{errors.url}</p>}
-                        </div>
-                        <button
-                            disabled={processing}
-                            className="rounded-xl bg-neutral-950 px-8 py-2.5 text-sm font-bold text-white hover:bg-neutral-800 dark:bg-white dark:text-black dark:hover:bg-neutral-200 transition disabled:opacity-50 h-[42px]"
-                        >
-                            {processing ? 'Connecting...' : 'Add API'}
-                        </button>
-                    </form>
+                        <button onClick={() => setIsModalOpen(true)} className="bg-neutral-950 dark:bg-white text-white dark:text-black px-6 py-3 rounded-2xl font-black text-xs uppercase tracking-widest shadow-xl">Add Service</button>
+                    </div>
                 </div>
 
-                {/* --- API Monitoring Cards --- */}
-                <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-                    {endpoints && endpoints.length > 0 ? (
-                        endpoints.map((api) => (
-                            <div key={api.id} className="group relative overflow-hidden rounded-2xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-neutral-900 hover:shadow-xl transition-all duration-300">
-                                <div className="mb-6 flex items-start justify-between">
-                                    <div className="flex-1 overflow-hidden">
-                                        <div className="flex items-center gap-2">
-                                            <div className={`h-2.5 w-2.5 rounded-full animate-pulse ${api.status === 'Up' ? 'bg-emerald-500' : 'bg-rose-500'}`} />
-                                            <h4 className="font-bold text-neutral-800 dark:text-neutral-100 truncate text-base">{api.name}</h4>
-                                        </div>
-                                        <p className="mt-1 text-[10px] text-neutral-400 font-mono truncate">{api.url}</p>
-                                    </div>
-                                    <button
-                                        onClick={() => deleteEndpoint(api.id)}
-                                        className="text-neutral-300 hover:text-rose-500 transition-colors ml-4 p-1 hover:bg-rose-50 dark:hover:bg-rose-500/10 rounded-lg"
-                                    >
-                                        <svg width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" strokeLinecap="round" strokeLinejoin="round" /></svg>
-                                    </button>
+                {/* Content */}
+                <div className="w-full">
+                    {endpointData.length > 0 ? (
+                        <>
+                            {viewMode === 'grid' ? (
+                                <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+                                    {endpointData.map((api: any) => (
+                                        <ServiceCard key={api.id} api={api} onDelete={deleteEndpoint} />
+                                    ))}
                                 </div>
-
-                                {/* System Health Grid */}
-                                <div className="space-y-3">
-                                    <div className="flex justify-between items-center">
-                                        <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-widest">Health History</span>
-                                        <span className="text-[9px] text-neutral-300 font-mono">Last 10 Checks</span>
-                                    </div>
-
-                                    <div className="flex gap-1.5 h-8">
-                                        {api.logs && api.logs.length > 0 ? (
-                                            [...api.logs].reverse().map((log, idx) => {
-                                                let bgColor = 'bg-emerald-500/20';
-                                                if (log.status_code && log.status_code >= 400 || log.status_code === 500) {
-                                                    bgColor = 'bg-rose-500';
-                                                } else if (log.response_time > 800) {
-                                                    bgColor = 'bg-emerald-600';
-                                                } else if (log.response_time > 400) {
-                                                    bgColor = 'bg-emerald-500/60';
-                                                } else {
-                                                    bgColor = 'bg-emerald-500/30';
-                                                }
-
-                                                return (
-                                                    <div
-                                                        key={log.id || idx}
-                                                        title={`${log.response_time}ms at ${new Date(log.checked_at).toLocaleTimeString()}`}
-                                                        className={`flex-1 rounded-[3px] transition-all hover:scale-110 cursor-help ${bgColor}`}
-                                                    />
-                                                );
-                                            })
-                                        ) : (
-                                            <div className="w-full flex justify-center items-center border border-dashed border-neutral-200 dark:border-neutral-800 rounded-lg bg-neutral-50/50 dark:bg-neutral-800/50">
-                                                <span className="text-[9px] text-neutral-400 italic">Waiting for logs...</span>
-                                            </div>
-                                        )}
-                                    </div>
-
-                                    {/* Bottom Status & MS */}
-                                    <div className="flex justify-between items-center pt-2 border-t border-neutral-100 dark:border-neutral-800">
-                                        <span className={`text-[10px] font-black px-2 py-0.5 rounded-full uppercase tracking-tighter ${
-                                            api.status === 'Up' 
-                                            ? 'text-emerald-600 bg-emerald-50 dark:bg-emerald-500/10' 
-                                            : 'text-rose-600 bg-rose-50 dark:bg-rose-500/10'
-                                        }`}>
-                                            {api.status === 'Up' ? '● Stable' : '● Critical'}
-                                        </span>
-                                        <span className="text-neutral-500 font-mono text-[10px] font-bold">
-                                            {api.logs && api.logs.length > 0 ? `${api.logs[0].response_time}ms` : '--'}
-                                        </span>
-                                    </div>
+                            ) : (
+                                <div className="overflow-hidden rounded-[2rem] border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-sm">
+                                    <table className="w-full text-left">
+                                        <thead className="bg-neutral-50/50 dark:bg-neutral-800/50">
+                                            <tr>
+                                                <th className="px-8 py-5 text-[10px] font-black uppercase tracking-widest text-neutral-400">Status</th>
+                                                <th className="px-6 py-5 text-[10px] font-black uppercase tracking-widest text-neutral-400">Service</th>
+                                                <th className="px-6 py-5 text-[10px] font-black uppercase tracking-widest text-neutral-400 hidden md:table-cell text-center">History</th>
+                                                <th className="px-6 py-5 text-[10px] font-black uppercase tracking-widest text-neutral-400 text-right">Latency</th>
+                                                <th className="px-8 py-5 w-20"></th>
+                                            </tr>
+                                        </thead>
+                                        <tbody className="divide-y divide-neutral-100 dark:divide-neutral-800">
+                                            {endpointData.map((api: any) => (
+                                                <ServiceRow key={api.id} api={api} onDelete={deleteEndpoint} />
+                                            ))}
+                                        </tbody>
+                                    </table>
                                 </div>
-                            </div>
-                        ))
+                            )}
+
+                            {/* Pagination Component */}
+                            <Pagination links={endpoints.links} />
+                        </>
                     ) : (
-                        <div className="col-span-full py-24 text-center rounded-3xl border-2 border-dashed border-neutral-100 dark:border-neutral-800">
-                            <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-neutral-100 dark:bg-neutral-800 mb-4">
-                                <svg className="w-6 h-6 text-neutral-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v3m0 0v3m0-3h3m-3 0H3m12 0a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-                            </div>
-                            <p className="text-sm text-neutral-400 font-medium italic">No APIs registered yet. Start by adding one above.</p>
-                        </div>
+                        <div className="py-40 text-center border-2 border-dashed border-neutral-100 dark:border-neutral-800 rounded-[3rem]">No Endpoints</div>
                     )}
                 </div>
             </div>
+
+            {isModalOpen && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-neutral-950/20 backdrop-blur-md">
+                    <div className="w-full max-w-md bg-white dark:bg-neutral-900 rounded-[2.5rem] border border-neutral-200 dark:border-neutral-800 shadow-2xl p-10">
+                        <div className="flex justify-between items-center mb-10">
+                            <h3 className="text-2xl font-black uppercase tracking-tighter">New Service</h3>
+                            <button onClick={() => setIsModalOpen(false)} className="text-neutral-300 hover:text-neutral-900"><svg width="28" height="28" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24"><path d="M6 18L18 6M6 6l12 12" strokeLinecap="round" /></svg></button>
+                        </div>
+                        <form onSubmit={submit} className="space-y-8">
+                            <div className="space-y-3">
+                                <label className="text-[10px] font-black text-neutral-400 uppercase tracking-widest ml-1">Service Name</label>
+                                <input autoFocus value={data.name} onChange={e => setData('name', e.target.value)} className="w-full rounded-2xl border-neutral-200 bg-neutral-50 dark:bg-neutral-800 dark:border-neutral-700 px-6 py-4 text-sm outline-none focus:ring-2 focus:ring-neutral-950 dark:focus:ring-white transition-all" />
+                                {errors.name && <p className="text-[10px] text-rose-500 font-bold">{errors.name}</p>}
+                            </div>
+                            <div className="space-y-3">
+                                <label className="text-[10px] font-black text-neutral-400 uppercase tracking-widest ml-1">Endpoint URL</label>
+                                <input value={data.url} onChange={e => setData('url', e.target.value)} className="w-full rounded-2xl border-neutral-200 bg-neutral-50 dark:bg-neutral-800 dark:border-neutral-700 px-6 py-4 text-sm outline-none focus:ring-2 focus:ring-neutral-950 dark:focus:ring-white transition-all" />
+                                {errors.url && <p className="text-[10px] text-rose-500 font-bold">{errors.url}</p>}
+                            </div>
+                            <button disabled={processing} className="w-full bg-neutral-950 dark:bg-white text-white dark:text-black py-5 rounded-2xl font-black text-xs uppercase tracking-[0.2em] shadow-xl disabled:opacity-50">
+                                {processing ? 'Registering...' : 'Start Monitoring'}
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            )}
         </AppLayout>
     );
 }
